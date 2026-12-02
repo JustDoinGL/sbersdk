@@ -1,211 +1,89 @@
+import { ASSETS, AvatarArm, CardLayout } from "@products/domain/shared/5_shared";
+import { FC } from "react";
 
-import { useSyncExternalStore } from "react";
+import { PolicyholderForm } from "./Form";
+import { InsuredPerson } from "./insured_person";
+import { PolicyholderModal } from "./modal";
 
-// ==========================================
-// TYPES
-// ==========================================
-
-type PolicyInternalState = {
-  status: PolicyStatus;
-  lastRecalculationCounter: number;
-  isFirstCalculation: boolean;
-  documents: SampleDocument[];
+type PolicyholderInlineProps = {
+  displayMode: "policyholderInline";
 };
 
-// Все методы стора
-type PolicyStoreActions = {
-  syncExternalFlags: (flags: ExternalFlags) => void;
-  setStatus: (status: PolicyStatus) => void;
-  setDocuments: (documents: SampleDocument[]) => void;
-  reset: () => void;
+type PolicyholderModalProps = {
+  displayMode: "policyholderModal";
 };
 
-// API самого хранилища
-type PolicyStore = {
-  subscribe: (listener: () => void) => () => void;
-  getSnapshot: () => PolicyInternalState;
-  actions: PolicyStoreActions;
+type InsuredInlineProps = {
+  prefix: "policyholder" | `insureds.${number}`;
+  displayMode: "insuredInline";
+  onSave: () => void | Promise<void>;
 };
 
-// То, что возвращает React Hook
-type PolicyStoreResult = PolicyInternalState & PolicyStoreActions;
+type InsuredModalProps = {
+  prefix: "policyholder" | `insureds.${number}`;
+  displayMode: "insuredModal";
+  onSave: () => void | Promise<void>;
+};
 
+type Props =
+  | PolicyholderInlineProps
+  | PolicyholderModalProps
+  | InsuredInlineProps
+  | InsuredModalProps;
 
-// ==========================================
-// RESOLVE STATUS
-// ==========================================
-
-const resolveStatus = (
-  flags: ExternalFlags,
-  internal: PolicyInternalState
-): PolicyStatus => {
-  const { canRequest, recalculationCounter } = flags;
-
-  const {
-    lastRecalculationCounter,
-    status,
-    isFirstCalculation,
-  } = internal;
-
-  if (!canRequest) {
-    return "DRAFT_INCOMPLETE";
+export const PolicyholderFormAccident: FC<Props> = (props) => {
+  // 1. Ветка для policyholderInline
+  if (props.displayMode === "policyholderInline") {
+    return (
+      <CardLayout
+        title="Страхователь"
+        avatarSlot={<AvatarArm size="46" src={ASSETS.PRODUCTS.SHIELD} />}
+      >
+        <PolicyholderForm isRead />
+      </CardLayout>
+    );
   }
 
-  if (!isFirstCalculation) {
-    const isRecalculated =
-      recalculationCounter > lastRecalculationCounter;
-
-    if (isRecalculated) {
-      emailCooldown.reset();
-      return "DRAFT_REWORK";
-    }
+  // 2. Ветка для policyholderModal
+  if (props.displayMode === "policyholderModal") {
+    return (
+      <CardLayout
+        title="Страхователь"
+        avatarSlot={<AvatarArm size="46" src={ASSETS.PRODUCTS.SHIELD} />}
+      >
+        <PolicyholderForm isRead />
+      </CardLayout>
+    );
   }
 
-  if (status === "SENT_DOCUMENT") {
-    return "SENT_DOCUMENT";
+  // 3. Ветка для insuredInline
+  if (props.displayMode === "insuredInline") {
+    return (
+      <InsuredPerson slot={<PolicyholderForm isRead isInsuredVisible />} />
+    );
   }
 
-  if (status === "READY_DOWNLOAD_OR_SENT") {
-    return "READY_DOWNLOAD_OR_SENT";
+  // 4. Ветка для insuredModal
+  if (props.displayMode === "insuredModal") {
+    // Теперь TypeScript точно знает, что здесь есть prefix и onSave.
+    // Мы можем безопасно деструктурировать их прямо здесь.
+    const { prefix, onSave, ...rest } = props;
+
+    return (
+      <PolicyholderModal
+        prefix={prefix}
+        // Обратите внимание: я убрал дубликат slot, который был на вашем скриншоте
+        slot={<PolicyholderForm isInsuredVisible />}
+        showInsuredBadge={rest === undefined} // Если rest пустой, как было задумано
+        title="Страхователь"
+        dataTestId="modal-policyholder"
+        onSave={onSave}
+        {...rest}
+      />
+    );
   }
 
-  return "READY_TO_GENERATE";
-};
-
-
-// ==========================================
-// CREATE POLICY STORE
-// ==========================================
-
-const createPolicyStore = (): PolicyStore => {
-
-  // Internal state
-  let state: PolicyInternalState = {
-    status: "DRAFT_INCOMPLETE",
-    lastRecalculationCounter: 0,
-    isFirstCalculation: true,
-    documents: [],
-  };
-
-  // Listeners
-  const listeners = new Set<() => void>();
-
-  // Notify subscribers
-  const emit = () => {
-    listeners.forEach((listener) => listener());
-  };
-
-  // Subscribe
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-
-    return () => {
-      listeners.delete(listener);
-    };
-  };
-
-  // Get current snapshot
-  const getSnapshot = (): PolicyInternalState => state;
-
-  // Centralized state update
-  const updateState = (
-    updater: (
-      prev: PolicyInternalState
-    ) => PolicyInternalState
-  ) => {
-    state = updater(state);
-    emit();
-  };
-
-
-  // ========================================
-  // ACTIONS
-  // ========================================
-
-  const actions: PolicyStoreActions = {
-
-    // Synchronize external flags
-    syncExternalFlags: (flags) => {
-      updateState((prev) => ({
-        ...prev,
-        status: resolveStatus(flags, prev),
-        lastRecalculationCounter:
-          flags.recalculationCounter,
-      }));
-    },
-
-    // Set status
-    setStatus: (status) => {
-      updateState((prev) => ({
-        ...prev,
-        status,
-        ...(status === "READY_DOWNLOAD_OR_SENT"
-          ? { isFirstCalculation: false }
-          : {}),
-      }));
-    },
-
-    // Set documents
-    setDocuments: (documents) => {
-      updateState((prev) => ({
-        ...prev,
-        documents,
-      }));
-    },
-
-    // Reset store
-    reset: () => {
-      updateState(() => ({
-        status: "DRAFT_INCOMPLETE",
-        lastRecalculationCounter: 0,
-        isFirstCalculation: true,
-        documents: [],
-      }));
-    },
-  };
-
-
-  // Return store
-  return {
-    subscribe,
-    getSnapshot,
-    actions,
-  };
-};
-
-
-// ==========================================
-// POLICY STORE INSTANCE
-// ==========================================
-
-const policyStore = createPolicyStore();
-
-
-// ==========================================
-// USE POLICY STORE
-// ==========================================
-
-export const usePolicyStore = (): PolicyStoreResult => {
-
-  const state = useSyncExternalStore(
-    policyStore.subscribe,
-    policyStore.getSnapshot,
-    policyStore.getSnapshot
-  );
-
-  return {
-    ...state,
-    ...policyStore.actions,
-  };
-};
-
-
-// ==========================================
-// USE POLICY CONFIG
-// ==========================================
-
-export const usePolicyConfig = () => {
-  const { status } = usePolicyStore();
-
-  return POLICY_STATUSES[status];
+  // Хорошей практикой считается возвращать null, если ни одно условие не совпало,
+  // хотя в данном случае TypeScript гарантирует, что displayMode всегда один из четырех.
+  return null;
 };
