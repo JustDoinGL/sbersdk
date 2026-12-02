@@ -1,43 +1,36 @@
 export const PolicyholderFormAccident: FC<Props> = ({ displayMode, ...rest }) => {
-  switch (displayMode) {
-    // 1. Обычная модалка
-    case "modal":
-      return <PolicyholderModal slot={<PolicyholderForm />} {...rest} />;
+  // 1. Создаем объект-мапу
+  const renderMap = {
+    // Оборачиваем в карточку
+    inline: () => (
+      <CardLayout
+        title="Страхователь"
+        avatarSlot={<AvatarMrm size="46" src={ASSETS.PRODUCTS.SHIELD} />}
+      >
+        <PolicyholderForm isRead />
+      </CardLayout>
+    ),
 
-    // 2. Модалка для застрахованного (insuredModal)
-    case "insuredModal":
-      return (
-        <PolicyholderModal 
-          slot={<PolicyholderForm {...rest} />} 
-          // возможно, здесь нужны другие пропсы для модалки
-        />
-      );
+    // Тоже оборачиваем в карточку
+    modal: () => (
+      <CardLayout
+        title="Страхователь"
+        avatarSlot={<AvatarMrm size="46" src={ASSETS.PRODUCTS.SHIELD} />}
+      >
+        <PolicyholderModal slot={<PolicyholderForm />} {...rest} />
+      </CardLayout>
+    ),
 
-    // 3. Инлайн форма в карточке (insuredInline)
-    case "insuredInline":
-      return (
-        <CardLayout
-          title="Страхователь"
-          avatarSlot={<AvatarMrm size="4K" src={ASSETS.PRODUCTS_SHIELD} />}
-        >
-          <PolicyholderForm {...rest} />
-        </CardLayout>
-      );
+    // Без карточки, просто форма
+    insuredInline: () => <PolicyholderForm isRead />,
 
-    // 4. Обычная инлайн форма (inline)
-    case "inline":
-      return (
-        <CardLayout
-          title="Страхователь"
-          avatarSlot={<AvatarMrm size="4K" src={ASSETS.PRODUCTS_SHIELD} />}
-        >
-          {/* Здесь может быть другой контент или другие пропсы */}
-          <PolicyholderForm {...rest} />
-        </CardLayout>
-      );
+    // Без карточки, просто модалка
+    insuredModal: () => <PolicyholderModal slot={<PolicyholderForm />} {...rest} />,
+  };
 
-    // На всякий случай, если пришел неизвестный тип
-    default:
-      return null;
-  }
+  // 2. Достаем нужную функцию по ключу и вызываем её
+  const renderContent = renderMap[displayMode];
+
+  // 3. Если вдруг пришел неизвестный тип (на всякий случай)
+  return renderContent ? renderContent() : null;
 };
