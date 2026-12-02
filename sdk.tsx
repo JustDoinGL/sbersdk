@@ -1,90 +1,43 @@
-const createPolicyStore = (): PolicyStore => {
-  let state: PolicyInternalState = {
-    status: "DRAFT_INCOMPLETE",
-    lastRecalculationCounter: 0,
-    isFirstCalculation: true,
-    documents: [],
-  };
+export const PolicyholderFormAccident: FC<Props> = ({ displayMode, ...rest }) => {
+  switch (displayMode) {
+    // 1. Обычная модалка
+    case "modal":
+      return <PolicyholderModal slot={<PolicyholderForm />} {...rest} />;
 
-  const listeners = new Set<() => void>();
+    // 2. Модалка для застрахованного (insuredModal)
+    case "insuredModal":
+      return (
+        <PolicyholderModal 
+          slot={<PolicyholderForm {...rest} />} 
+          // возможно, здесь нужны другие пропсы для модалки
+        />
+      );
 
-  const emit = () => {
-    listeners.forEach(listener => listener());
-  };
+    // 3. Инлайн форма в карточке (insuredInline)
+    case "insuredInline":
+      return (
+        <CardLayout
+          title="Страхователь"
+          avatarSlot={<AvatarMrm size="4K" src={ASSETS.PRODUCTS_SHIELD} />}
+        >
+          <PolicyholderForm {...rest} />
+        </CardLayout>
+      );
 
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
+    // 4. Обычная инлайн форма (inline)
+    case "inline":
+      return (
+        <CardLayout
+          title="Страхователь"
+          avatarSlot={<AvatarMrm size="4K" src={ASSETS.PRODUCTS_SHIELD} />}
+        >
+          {/* Здесь может быть другой контент или другие пропсы */}
+          <PolicyholderForm {...rest} />
+        </CardLayout>
+      );
 
-    return () => {
-      listeners.delete(listener);
-    };
-  };
-
-  const getSnapshot = () => state;
-
-  const updateState = (
-    updater: (prev: PolicyInternalState) => PolicyInternalState
-  ) => {
-    state = updater(state);
-    emit();
-  };
-
-  const store: PolicyStore = {
-    // Подписки
-    subscribe,
-    getSnapshot,
-
-    // Все твои методы остаются доступными
-    syncExternalFlags: (flags) => {
-      updateState(prev => ({
-        ...prev,
-        status: resolveStatus(flags, prev),
-        lastRecalculationCounter: flags.recalculationCounter,
-      }));
-    },
-
-    setStatus: (status) => {
-      updateState(prev => ({
-        ...prev,
-        status,
-        ...(status === "READY_DOWNLOAD_OR_SENT"
-          ? { isFirstCalculation: false }
-          : {}),
-      }));
-    },
-
-    setDocuments: (documents) => {
-      updateState(prev => ({
-        ...prev,
-        documents,
-      }));
-    },
-
-    reset: () => {
-      updateState(() => ({
-        status: "DRAFT_INCOMPLETE",
-        lastRecalculationCounter: 0,
-        isFirstCalculation: true,
-        documents: [],
-      }));
-    },
-  };
-
-  return store;
-};
-
-export const policyStore = createPolicyStore();
-
-export const usePolicyStore = () => {
-  return useSyncExternalStore(
-    policyStore.subscribe,
-    policyStore.getSnapshot,
-    policyStore.getSnapshot
-  );
-};
-
-export const usePolicyConfig = () => {
-  const { status } = usePolicyStore();
-
-  return POLICY_STATUSES[status];
+    // На всякий случай, если пришел неизвестный тип
+    default:
+      return null;
+  }
 };
